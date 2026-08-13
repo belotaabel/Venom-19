@@ -27,7 +27,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
-import { useGame, type GameDiagnostic } from '@/hooks/useGame';
+import { useGame } from '@/hooks/useGame';
 
 declare global {
   interface Window {
@@ -484,7 +484,6 @@ function Home() {
   const [showWarning, setShowWarning] = useState(false);
   const [warningMessage, setWarningMessage] = useState('');
   const [roundError, setRoundError] = useState('');
-  const [debugMessage, setDebugMessage] = useState('Loading round status...');
   const [round, setRound] = useState<RoundData | null>(null);
   const [liveWalletBalances, setLiveWalletBalances] = useState<Record<PurchaseWallet, number> | null>(null);
   const [stakePerCard, setStakePerCard] = useState(STAKE);
@@ -512,7 +511,6 @@ function Home() {
       if (!response.ok) {
         const message = `የዙሩ መረጃ አልተገኘም (HTTP ${response.status})`;
         setRoundError(message);
-        setDebugMessage(message);
         return;
       }
       const data = await response.json() as RoundData;
@@ -526,7 +524,6 @@ function Home() {
       roundIdRef.current = data.id;
       setRound(data);
       setSocketTakenCards(new Set(data.takenCardNumbers));
-      setDebugMessage(`Round #${data.id} · ${data.status} · selected ${selectedRef.current.size}/${MAX_CARDS} · taken ${data.takenCardNumbers.length}`);
       if (sameRound && data.status === 'playing' && selectedRef.current.size > 0) {
         setLocation(`/game?round=${data.id}`);
         return;
@@ -538,7 +535,6 @@ function Home() {
     const reportRoundError = (error: unknown) => {
       const message = 'የጨዋታ መረጃ ለጊዜው አልተገኘም፤ እንደገና እየሞከርን ነው';
       setRoundError(message);
-      setDebugMessage(`${message}: ${error instanceof Error ? error.message : 'network error'}`);
     };
     void loadRound().catch(reportRoundError);
     const timer = window.setInterval(() => { void loadRound().catch(reportRoundError); }, 3000);
@@ -634,7 +630,6 @@ function Home() {
       if (isSelected) next.delete(number); else next.add(number);
       return next;
     });
-    setDebugMessage(`Card #${number} ${isSelected ? 'deselected' : 'selected'}`);
     void fetch(`${getApiUrl()}/api/bingo/cards/${isSelected ? 'release' : 'reserve'}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...telegramHeaders() },
@@ -682,7 +677,6 @@ function Home() {
         {selectionStarting && <div role="status" data-testid="status-round-transition" className="mx-3 mt-3 rounded-xl border border-[hsl(var(--primary)/.55)] bg-[hsl(var(--primary)/.1)] px-3 py-2 text-center text-xs font-bold text-[hsl(var(--primary))]">ጨዋታው እየተጀመረ ነው፤ እባክዎ ይጠብቁ</div>}
         <div className="relative min-h-0 flex-1 overflow-y-auto"><NumberGrid selected={selected} taken={taken} onToggle={toggle} canSelect={canSelect} />{round?.status === 'playing' && selectedCards.length === 0 && <div role="status" data-testid="status-game-in-progress" className="absolute inset-0 z-10 grid place-items-center bg-[hsl(156_70%_5%/.82)] px-6 text-center backdrop-blur-sm"><div className="rounded-2xl border border-[hsl(var(--primary)/.55)] bg-[hsl(156_48%_10%)] px-5 py-4 text-sm font-extrabold text-[hsl(var(--primary))] shadow-xl">GAME IN PROGRESS<br /><span className="mt-1 block text-xs font-medium text-[hsl(var(--foreground)/.72)]">wait for next round</span></div></div>}</div>
         {selectedCards.length > 0 && <div className="pointer-events-none absolute bottom-[74px] left-0 right-0 z-10 flex gap-2 overflow-hidden bg-gradient-to-t from-[hsl(156_70%_5%)] to-transparent px-3 pb-2 pt-8">{selectedCards.map((id) => <MiniCard key={id} id={id} grid={buildCard(id)} />)}</div>}
-        <div data-testid="status-card-debug" className="absolute bottom-[76px] left-3 right-3 z-20 rounded-xl border border-[hsl(136_58%_25%)] bg-[hsl(156_48%_10%/.94)] px-3 py-1.5 text-center text-[10px] text-[hsl(var(--muted-foreground))]">DEBUG: {debugMessage} · pending {pendingCardsRef.current.size}</div>
         {showWarning && <div role="alert" data-testid="status-card-limit" className="absolute left-4 right-4 top-24 z-30 rounded-2xl border border-[hsl(var(--primary)/.6)] bg-[hsl(156_48%_10%/.98)] px-4 py-3 text-center text-sm font-bold text-[hsl(var(--primary))] shadow-xl animate-rise-in">{warningMessage || `ከ${MAX_CARDS} ካርድ በላይ መምረጥ አይችሉም`}</div>}
       </div>}
     </AppShell>
