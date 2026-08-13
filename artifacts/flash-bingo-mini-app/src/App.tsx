@@ -27,7 +27,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
-import { useGame, type GameDiagnostic } from '@/hooks/useGame';
+import { useGame } from '@/hooks/useGame';
 
 declare global {
   interface Window {
@@ -484,7 +484,6 @@ function Home() {
   const [showWarning, setShowWarning] = useState(false);
   const [warningMessage, setWarningMessage] = useState('');
   const [roundError, setRoundError] = useState('');
-  const [debugMessage, setDebugMessage] = useState('Loading round status...');
   const [round, setRound] = useState<RoundData | null>(null);
   const [liveWalletBalances, setLiveWalletBalances] = useState<Record<PurchaseWallet, number> | null>(null);
   const [stakePerCard, setStakePerCard] = useState(STAKE);
@@ -512,7 +511,6 @@ function Home() {
       if (!response.ok) {
         const message = `የዙሩ መረጃ አልተገኘም (HTTP ${response.status})`;
         setRoundError(message);
-        setDebugMessage(message);
         return;
       }
       const data = await response.json() as RoundData;
@@ -526,7 +524,6 @@ function Home() {
       roundIdRef.current = data.id;
       setRound(data);
       setSocketTakenCards(new Set(data.takenCardNumbers));
-      setDebugMessage(`Round #${data.id} · ${data.status} · selected ${selectedRef.current.size}/${MAX_CARDS} · taken ${data.takenCardNumbers.length}`);
       if (sameRound && data.status === 'playing' && selectedRef.current.size > 0) {
         setLocation(`/game?round=${data.id}`);
         return;
@@ -538,7 +535,6 @@ function Home() {
     const reportRoundError = (error: unknown) => {
       const message = 'የጨዋታ መረጃ ለጊዜው አልተገኘም፤ እንደገና እየሞከርን ነው';
       setRoundError(message);
-      setDebugMessage(`${message}: ${error instanceof Error ? error.message : 'network error'}`);
     };
     void loadRound().catch(reportRoundError);
     const timer = window.setInterval(() => { void loadRound().catch(reportRoundError); }, 3000);
@@ -634,7 +630,6 @@ function Home() {
       if (isSelected) next.delete(number); else next.add(number);
       return next;
     });
-    setDebugMessage(`Card #${number} ${isSelected ? 'deselected' : 'selected'}`);
     void fetch(`${getApiUrl()}/api/bingo/cards/${isSelected ? 'release' : 'reserve'}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...telegramHeaders() },
@@ -682,7 +677,6 @@ function Home() {
         {selectionStarting && <div role="status" data-testid="status-round-transition" className="mx-3 mt-3 rounded-xl border border-[hsl(var(--primary)/.55)] bg-[hsl(var(--primary)/.1)] px-3 py-2 text-center text-xs font-bold text-[hsl(var(--primary))]">ጨዋታው እየተጀመረ ነው፤ እባክዎ ይጠብቁ</div>}
         <div className="relative min-h-0 flex-1 overflow-y-auto"><NumberGrid selected={selected} taken={taken} onToggle={toggle} canSelect={canSelect} />{round?.status === 'playing' && selectedCards.length === 0 && <div role="status" data-testid="status-game-in-progress" className="absolute inset-0 z-10 grid place-items-center bg-[hsl(156_70%_5%/.82)] px-6 text-center backdrop-blur-sm"><div className="rounded-2xl border border-[hsl(var(--primary)/.55)] bg-[hsl(156_48%_10%)] px-5 py-4 text-sm font-extrabold text-[hsl(var(--primary))] shadow-xl">GAME IN PROGRESS<br /><span className="mt-1 block text-xs font-medium text-[hsl(var(--foreground)/.72)]">wait for next round</span></div></div>}</div>
         {selectedCards.length > 0 && <div className="pointer-events-none absolute bottom-[74px] left-0 right-0 z-10 flex gap-2 overflow-hidden bg-gradient-to-t from-[hsl(156_70%_5%)] to-transparent px-3 pb-2 pt-8">{selectedCards.map((id) => <MiniCard key={id} id={id} grid={buildCard(id)} />)}</div>}
-        <div data-testid="status-card-debug" className="absolute bottom-[76px] left-3 right-3 z-20 rounded-xl border border-[hsl(136_58%_25%)] bg-[hsl(156_48%_10%/.94)] px-3 py-1.5 text-center text-[10px] text-[hsl(var(--muted-foreground))]">DEBUG: {debugMessage} · pending {pendingCardsRef.current.size}</div>
         {showWarning && <div role="alert" data-testid="status-card-limit" className="absolute left-4 right-4 top-24 z-30 rounded-2xl border border-[hsl(var(--primary)/.6)] bg-[hsl(156_48%_10%/.98)] px-4 py-3 text-center text-sm font-bold text-[hsl(var(--primary))] shadow-xl animate-rise-in">{warningMessage || `ከ${MAX_CARDS} ካርድ በላይ መምረጥ አይችሉም`}</div>}
       </div>}
     </AppShell>
@@ -834,21 +828,15 @@ function GameOverError({ message, onRetry }: { message: string; onRetry: () => v
   );
 }
 
-function DebugMonitor({ connected, round, gameState, diagnostics, audioStatus }: { connected: boolean; round: RoundData | null; gameState: { phase: string; countdown: number; currentBall: number | null; calledBalls: number[]; netPrizePool: number }; diagnostics: GameDiagnostic[]; audioStatus: string }) {
-  const formatTime = (value: string) => new Date(value).toLocaleTimeString();
-  return <section data-testid="game-debug-monitor" className="rounded-2xl border border-[hsl(var(--accent)/.35)] bg-[hsl(156_48%_10%)] p-3 text-[10px] text-[hsl(var(--foreground)/.78)] shadow-[0_8px_30px_hsl(var(--accent)/.06)]"><div className="mb-2 flex items-center justify-between"><h2 className="font-extrabold tracking-[.14em] text-[hsl(var(--primary))]">GAME DEBUG MONITOR</h2><span className={connected ? 'text-[hsl(var(--accent))]' : 'text-[hsl(var(--destructive))]'}>{connected ? 'CONNECTED' : 'DISCONNECTED'}</span></div><div className="grid grid-cols-2 gap-1.5 font-mono"><span>phase: {gameState.phase}</span><span>countdown: {gameState.countdown}s</span><span>round: {round?.id ?? '—'}</span><span>last ball: {gameState.currentBall ?? '—'}</span><span>calls: {gameState.calledBalls.length}/75</span><span>cards: {round?.takenCardNumbers.length ?? 0}</span><span>pot: {gameState.netPrizePool.toFixed(2)}</span><span>audio: {audioStatus}</span></div><div className="mt-2 max-h-36 space-y-1 overflow-y-auto border-t border-[hsl(136_58%_25%)] pt-2 font-mono">{diagnostics.length === 0 ? <div className="text-[hsl(var(--muted-foreground))]">No events recorded yet.</div> : diagnostics.slice(0, 12).map((item) => <div key={`${item.at}-${item.event}`}><span className="text-[hsl(var(--muted-foreground))]">{formatTime(item.at)}</span> <strong className="text-[hsl(var(--primary))]">{item.event}</strong> {item.detail}</div>)}</div></section>;
-}
-
 function GamePage() {
   const [location, setLocation] = useLocation();
   const [muted, setMuted] = useState(false);
-  const [showDiagnostics, setShowDiagnostics] = useState(true);
   const [audioStatus, setAudioStatus] = useState('idle');
   const [tab, setTab] = useState<Tab>('bingo');
   const [gameOverError, setGameOverError] = useState('');
   const query = new URLSearchParams(location.split('?')[1] ?? '');
   const roundId = query.get('round');
-  const { connected, gameState, winner: firstServerWinner, cards, round, diagnostics, refreshGame } = useGame(roundId, CALL_INTERVAL);
+  const { connected, gameState, winner: firstServerWinner, cards, round, refreshGame } = useGame(roundId, CALL_INTERVAL);
   const selectedSlotIds = useMemo(() => {
     try {
       const stored = JSON.parse(sessionStorage.getItem('selectedSlots') ?? '[]');
@@ -997,7 +985,7 @@ function GamePage() {
     }
     setGameOverError('');
   }, [round?.status, serverWinner, setLocation, visibleWinnerSnapshot, winnerCard, winnerPattern]);
-  return <AppShell tab={tab} setTab={setTab}>{tab === 'wallet' ? <WalletPanel /> : tab === 'leaderboard' ? <LeaderboardPanel /> : <div className="min-h-0 flex-1 overflow-y-auto bg-[linear-gradient(180deg,hsl(156_70%_5%),hsl(156_60%_6%))] p-3"><div className="space-y-3"><div className="flex items-center justify-between gap-3 text-[10px] font-bold tracking-[.12em] text-[hsl(var(--muted-foreground))]"><span>{connected ? '● LIVE' : '○ CONNECTING...'}</span><div className="flex items-center gap-1.5"><button type="button" data-testid="button-toggle-game-debug" aria-expanded={showDiagnostics} onClick={() => setShowDiagnostics((value) => !value)} className="depth-action rounded-xl border border-[hsl(var(--accent)/.4)] bg-[hsl(156_48%_10%)] px-2.5 py-2 text-[hsl(var(--accent))] transition-transform active:scale-95">DEBUG</button><button type="button" data-testid="button-refresh-game" aria-label="Refresh game" onClick={refreshGame} className="depth-action inline-flex items-center gap-1.5 rounded-xl border border-[hsl(136_58%_25%)] bg-[hsl(156_48%_10%)] px-3 py-2 text-[hsl(var(--foreground)/.8)] transition-transform active:scale-95"><RotateCcw className="h-3.5 w-3.5" /> REFRESH</button></div></div>{showDiagnostics && <DebugMonitor connected={connected} round={round} gameState={gameState} diagnostics={diagnostics} audioStatus={audioStatus} />}<CalledBoard called={called} latest={current} /><CalledPanel current={current} muted={muted} onToggle={() => setMuted((value) => !value)} callIndex={gameState.calledBalls.length} called={called} /><div className="grid grid-cols-2 gap-2.5">{displayCards.map((card) => { const pattern = winnerMatch?.card.id === card.id ? winnerMatch.pattern : null; return <PlayCard key={card.id} {...card} called={called} winner={pattern} />; })}</div><div className="flex items-center justify-center gap-2 pb-2 text-[11px] text-[hsl(var(--muted-foreground))]"><Sparkles className="h-3.5 w-3.5 text-[hsl(var(--primary))]" /> ቁጥሮች በየ 3 ሰከንዱ ይጠራሉ</div></div></div>}{visibleWinnerSnapshot && visibleWinnerSnapshot.winners.length > 1 ? <MultipleWinnerModal winners={visibleWinnerSnapshot.winners} finalNumber={Array.from(visibleWinnerSnapshot.called).at(-1) ?? null} onContinue={() => { sessionStorage.removeItem('selectedSlots'); setLocation('/'); }} /> : visibleWinnerSnapshot ? <WinnerModal card={visibleWinnerSnapshot.card} called={visibleWinnerSnapshot.called} pattern={visibleWinnerSnapshot.pattern} winnerEffect={visibleWinnerSnapshot.winnerEffect} prize={visibleWinnerSnapshot.winner.payout} winnerName={visibleWinnerSnapshot.winner.name ?? ''} winnerCount={visibleWinnerSnapshot.winners.length} /> : showServerWinner && serverWinners.length > 1 ? <MultipleWinnerModal winners={serverWinners} finalNumber={Array.from(called).at(-1) ?? null} onContinue={() => { sessionStorage.removeItem('selectedSlots'); setLocation('/'); }} /> : showServerWinner && serverWinner && winnerCard && winnerPattern ? <WinnerModal card={winnerCard} called={called} pattern={winnerPattern} winnerEffect={winnerEffect} prize={serverWinner.payout} winnerName={serverWinner.name ?? ''} winnerCount={serverWinners.length} /> : showServerWinner && serverWinner && !gameOverError ? <RoundFinishedModal winnerName={serverWinner.name ?? ''} cardNumber={serverWinner.cardNumber} prize={serverWinner.payout} onContinue={() => { sessionStorage.removeItem('selectedSlots'); setLocation('/'); }} /> : gameOverError ? <GameOverError message={gameOverError} onRetry={refreshGame} /> : null}</AppShell>;
+  return <AppShell tab={tab} setTab={setTab}>{tab === 'wallet' ? <WalletPanel /> : tab === 'leaderboard' ? <LeaderboardPanel /> : <div className="min-h-0 flex-1 overflow-y-auto bg-[linear-gradient(180deg,hsl(156_70%_5%),hsl(156_60%_6%))] p-3"><div className="space-y-3"><div className="flex items-center justify-between gap-3 text-[10px] font-bold tracking-[.12em] text-[hsl(var(--muted-foreground))]"><span>{connected ? '● LIVE' : '○ CONNECTING...'}</span><div className="flex items-center gap-1.5"><button type="button" data-testid="button-toggle-game-debug" aria-expanded={false} onClick={() => undefined} className="hidden">DEBUG</button><button type="button" data-testid="button-refresh-game" aria-label="Refresh game" onClick={refreshGame} className="depth-action inline-flex items-center gap-1.5 rounded-xl border border-[hsl(136_58%_25%)] bg-[hsl(156_48%_10%)] px-3 py-2 text-[hsl(var(--foreground)/.8)] transition-transform active:scale-95"><RotateCcw className="h-3.5 w-3.5" /> REFRESH</button></div></div>{null}<CalledBoard called={called} latest={current} /><CalledPanel current={current} muted={muted} onToggle={() => setMuted((value) => !value)} callIndex={gameState.calledBalls.length} called={called} /><div className="grid grid-cols-2 gap-2.5">{displayCards.map((card) => { const pattern = winnerMatch?.card.id === card.id ? winnerMatch.pattern : null; return <PlayCard key={card.id} {...card} called={called} winner={pattern} />; })}</div><div className="flex items-center justify-center gap-2 pb-2 text-[11px] text-[hsl(var(--muted-foreground))]"><Sparkles className="h-3.5 w-3.5 text-[hsl(var(--primary))]" /> ቁጥሮች በየ 3 ሰከንዱ ይጠራሉ</div></div></div>}{visibleWinnerSnapshot && visibleWinnerSnapshot.winners.length > 1 ? <MultipleWinnerModal winners={visibleWinnerSnapshot.winners} finalNumber={Array.from(visibleWinnerSnapshot.called).at(-1) ?? null} onContinue={() => { sessionStorage.removeItem('selectedSlots'); setLocation('/'); }} /> : visibleWinnerSnapshot ? <WinnerModal card={visibleWinnerSnapshot.card} called={visibleWinnerSnapshot.called} pattern={visibleWinnerSnapshot.pattern} winnerEffect={visibleWinnerSnapshot.winnerEffect} prize={visibleWinnerSnapshot.winner.payout} winnerName={visibleWinnerSnapshot.winner.name ?? ''} winnerCount={visibleWinnerSnapshot.winners.length} /> : showServerWinner && serverWinners.length > 1 ? <MultipleWinnerModal winners={serverWinners} finalNumber={Array.from(called).at(-1) ?? null} onContinue={() => { sessionStorage.removeItem('selectedSlots'); setLocation('/'); }} /> : showServerWinner && serverWinner && winnerCard && winnerPattern ? <WinnerModal card={winnerCard} called={called} pattern={winnerPattern} winnerEffect={winnerEffect} prize={serverWinner.payout} winnerName={serverWinner.name ?? ''} winnerCount={serverWinners.length} /> : showServerWinner && serverWinner && !gameOverError ? <RoundFinishedModal winnerName={serverWinner.name ?? ''} cardNumber={serverWinner.cardNumber} prize={serverWinner.payout} onContinue={() => { sessionStorage.removeItem('selectedSlots'); setLocation('/'); }} /> : gameOverError ? <GameOverError message={gameOverError} onRetry={refreshGame} /> : null}</AppShell>;
 }
 
 type AdminRequest = {
