@@ -52,7 +52,7 @@ const STAKE = 10;
 const START_COUNTDOWN = 60;
 const WINNER_DISPLAY_DURATION = 8000;
 const GAME_ID = '#86195';
-const CALL_INTERVAL = 3000;
+const CALL_INTERVAL = 2500;
 const ballAudioSources: Record<number, string> = {
   1: 'https://cdn.builder.io/o/assets%2F30d2664a132443bcbc9f88b25f4721dc%2F38d90c7c5726493a98b2bbc098d887ff?alt=media&token=4a538d0a-3360-40b5-bb35-b500a3b52629&apiKey=30d2664a132443bcbc9f88b25f4721dc',
   2: 'https://cdn.builder.io/o/assets%2F30d2664a132443bcbc9f88b25f4721dc%2Fdcc495030a5d4696b5e543d5f448904b?alt=media&token=e289e4bc-f232-4d6b-a96d-97a233594783&apiKey=30d2664a132443bcbc9f88b25f4721dc',
@@ -696,7 +696,7 @@ function CalledBoard({ called, latest }: { called: Set<number>; latest: number |
 
 function CalledPanel({ current, muted, onToggle, callIndex, called }: { current: number | null; muted: boolean; onToggle: () => void; callIndex: number; called: Set<number> }) {
   const currentLetter = current ? ['B', 'I', 'N', 'G', 'O'][Math.min(4, Math.floor((current - 1) / 15))] : '?';
-  const recentCalls = Array.from(called).slice(-7, -1);
+  const recentCalls = Array.from(called).slice(-5, -1);
   return <section className="depth-surface live-call-panel relative flex items-center gap-3 rounded-2xl border border-[hsl(var(--accent)/.35)] bg-[hsl(156_48%_10%)] p-3 shadow-[0_8px_30px_hsl(var(--accent)/.08)]"><div key={current ?? 'waiting'} className="live-call-orb spin-reveal-ball relative grid h-[76px] w-[76px] shrink-0 place-items-center rounded-full font-mono text-3xl font-bold text-[hsl(var(--primary-foreground))]"><span className="absolute -inset-1 rounded-full border border-[hsl(var(--primary)/.35)] animate-pulse-ring" /><span className="absolute top-2 text-xs font-extrabold">{currentLetter}</span><span className="call-ball-value mt-3">{current ?? '—'}</span></div><div className="min-w-0 flex-1"><div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]"><Timer className="h-3.5 w-3.5 text-[hsl(var(--primary))]" /> LIVE CALL</div><h2 className="mt-1 truncate text-lg font-extrabold">{current ? `ቁጥር ${current} ተጠርቷል` : 'ጨዋታው ይጀምራል'}</h2><div className="mt-2 flex gap-1.5">{recentCalls.map((number) => <span key={number} className="rounded-full bg-[hsl(var(--primary))] px-2.5 py-1 font-mono text-xs font-bold text-[hsl(var(--primary-foreground))]">{number}</span>)}</div></div><div className="flex shrink-0 flex-col items-center gap-1"><button type="button" data-testid="button-play-mute" onClick={onToggle} aria-label={muted ? 'ድምፅ አብራ' : 'ድምፅ ዝጋ'} className={`grid h-10 w-10 place-items-center rounded-xl border transition-colors ${muted ? 'border-[hsl(var(--destructive)/.7)] text-[hsl(var(--destructive))]' : 'border-[hsl(var(--accent)/.7)] text-[hsl(var(--accent))]'}`}>{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</button><span data-testid="text-called-count" className="font-mono text-xl font-bold">{called.size}/75</span></div></section>;
 }
 
